@@ -1,0 +1,78 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*.*.*']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run: {shell: bash}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: {go-version: stable, cache: false}
+      - run: go vet ./...
+      - run: go test ./...
+      - run: go run . --seconds 10 --lang tr
+      - if: matrix.os == 'ubuntu-latest'
+        run: |
+          shellcheck test/*.sh
+          gofmt -d .
+          test -z "$(gofmt -l .)"
+
+  network:
+    strategy:
+      fail-fast: false
+      matrix:
+        trouble: ['loss 20%', 'delay 100ms 100ms 25%']
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: {go-version: stable, cache: false}
+      - run: go build -race -o whoselag . && sudo sh test/network.sh ./whoselag '${{ matrix.trouble }}'
+
+  programs:
+    runs-on: ubuntu-latest
+    env: {CGO_ENABLED: 0}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: {go-version: stable, cache: false}
+      - run: |
+          mkdir dist
+          build() { GOOS=$1 GOARCH=$2 go build -trimpath -ldflags '-s -w' -o "dist/$3" .; }
+          build windows amd64 whoselag.exe
+          build linux amd64 whoselag-linux
+          build linux arm64 whoselag-linux-arm64
+          build darwin arm64 whoselag-mac
+          build darwin amd64 whoselag-mac-intel
+          ls -l dist
+      - uses: actions/upload-artifact@v4
+        with: {name: dist, path: dist}
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [test, network, programs]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: {name: dist, path: dist}
+      - run: cd dist && sha256sum -- * > SHA256SUMS && gh release create "$GITHUB_REF_NAME" ./* --title "$GITHUB_REF_NAME" --notes "Download the file for your system and run it in a terminal. See the README."
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
