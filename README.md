@@ -1,3 +1,5 @@
+> **Note:** This project is no longer actively developed. The code and releases stay available.
+
 # whoselag
 
 The game stutters, the call breaks up. Is it your Wi-Fi, your provider, or the server? `whoselag` measures all three at the same time and tells you.
