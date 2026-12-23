@@ -16,6 +16,13 @@ This is from the test network described below, with 15% loss between the compute
 
 One small file for Windows, Linux and macOS. No installation, no administrator.
 
+With [Scoop](https://scoop.sh):
+
+```
+scoop bucket add z00 https://github.com/z00mggwp/scoop-bucket
+scoop install z00/whoselag
+```
+
 ## Use
 
 Download the file for your system from [Releases](https://github.com/z00mggwp/whoselag/releases), run it in a terminal, and play or call as usual while it measures.
